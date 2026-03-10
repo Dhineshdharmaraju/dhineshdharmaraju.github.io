@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Attendance Calculator 🎓</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4ff;
+      --pink:   #ff6b9d;
+      --purple: #a855f7;
+      --blue:   #3b82f6;
+      --cyan:   #06b6d4;
+      --green:  #10b981;
+      --yellow: #f59e0b;
+      --red:    #ef4444;
+      --orange: #f97316;
+      --white:  #ffffff;
+      --text:   #1e1b4b;
+      --muted:  #6b7280;
+      --radius: 20px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      padding: 2rem 1rem 5rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Floating blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.25;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 8s ease-in-out infinite alternate;
+    }
+    .blob1 { width: 400px; height: 400px; background: var(--pink);   top: -100px; left: -100px; animation-delay: 0s; }
+    .blob2 { width: 350px; height: 350px; background: var(--purple); bottom: -80px; right: -80px; animation-delay: 2s; }
+    .blob3 { width: 250px; height: 250px; background: var(--cyan);   top: 40%; left: 60%; animation-delay: 4s; }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(30px, 20px) scale(1.05); }
+    }
+
+    .wrapper { max-width: 560px; margin: 0 auto; position: relative; z-index: 1; }
+
+    /* HEADER */
+    header { text-align: center; margin-bottom: 2rem; animation: popIn 0.7s cubic-bezier(.34,1.56,.64,1); }
+    .emoji-header { font-size: 3.5rem; display: block; margin-bottom: 0.5rem; animation: wiggle 2s infinite; }
+    @keyframes wiggle {
+      0%,100% { transform: rotate(-5deg); }
+      50%      { transform: rotate(5deg); }
+    }
+    header h1 {
+      font-family: 'Fredoka One', cursive;
+      font-size: 2.6rem; letter-spacing: 0.02em;
+      background: linear-gradient(135deg, var(--pink), var(--purple), var(--blue));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    header p { color: var(--muted); font-size: 0.9rem; font-weight: 600; margin-top: 0.4rem; }
+
+    /* LIVE METER */
+    .meter-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 8px 32px rgba(168,85,247,0.12);
+      display: none;
+      animation: popIn 0.4s cubic-bezier(.34,1.56,.64,1);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+      position: relative;
+    }
+    .meter-card::before {
+      content: '';
+      position: absolute; inset: -2px;
+      border-radius: calc(var(--radius) + 2px);
+      background: linear-gradient(135deg, var(--pink), var(--purple), var(--blue));
+      z-index: -1;
+    }
+    .meter-card.show { display: block; }
+
+    .meter-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .meter-label { font-weight: 800; font-size: 0.85rem; color: var(--text); }
+    .meter-pct {
+      font-family: 'Fredoka One', cursive;
+      font-size: 2.4rem; line-height: 1;
+    }
+    .meter-pct.safe   { color: var(--green); }
+    .meter-pct.warn   { color: var(--yellow); }
+    .meter-pct.danger { color: var(--red); }
+
+    .track {
+      height: 14px; background: #f3f4f6;
+      border-radius: 99px; overflow: hidden; margin-bottom: 1rem;
+    }
+    .fill {
+      height: 100%; border-radius: 99px;
+      transition: width 0.8s cubic-bezier(.34,1.56,.64,1);
+      position: relative; overflow: hidden;
+    }
+    .fill::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+      animation: shimmer 2s infinite;
+    }
+    @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .fill.safe   { background: linear-gradient(90deg, var(--green), #34d399); }
+    .fill.warn   { background: linear-gradient(90deg, var(--yellow), #fcd34d); }
+    .fill.danger { background: linear-gradient(90deg, var(--red), #f87171); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .chip {
+      padding: 0.3rem 0.9rem; border-radius: 99px;
+      font-size: 0.75rem; font-weight: 800;
+    }
+    .chip.purple { background: #f5f3ff; color: var(--purple); }
+    .chip.green  { background: #ecfdf5; color: var(--green); }
+    .chip.red    { background: #fef2f2; color: var(--red); }
+    .chip.yellow { background: #fffbeb; color: var(--yellow); }
+
+    /* STEP CARDS */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+      animation: popIn 0.5s cubic-bezier(.34,1.56,.64,1) both;
+      transition: transform 0.2s, box-shadow 0.2s;
+      border: 2px solid #f3f4f6;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.1); }
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.1s; }
+    .card:nth-child(3) { animation-delay: 0.15s; }
+    .card:nth-child(4) { animation-delay: 0.2s; }
+
+    .card-head {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .step-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Fredoka One', cursive; font-size: 1rem;
+      flex-shrink: 0; color: white;
+    }
+    .s1 { background: linear-gradient(135deg, var(--pink), var(--orange)); }
+    .s2 { background: linear-gradient(135deg, var(--purple), var(--blue)); }
+    .s3 { background: linear-gradient(135deg, var(--cyan), var(--green)); }
+    .s4 { background: linear-gradient(135deg, var(--yellow), var(--orange)); }
+
+    .card-head h3 {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.1rem; color: var(--text); letter-spacing: 0.01em;
+    }
+
+    /* INPUTS */
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem; }
+    .field { display: flex; flex-direction: column; gap: 0.4rem; }
+    .field label { font-size: 0.72rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+    .field input {
+      background: #f9fafb; border: 2px solid #e5e7eb;
+      border-radius: 12px; padding: 0.8rem 1rem;
+      font-family: 'Nunito', sans-serif; font-size: 0.95rem;
+      font-weight: 700; color: var(--text); outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+    }
+    .field input:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 4px rgba(168,85,247,0.12);
+      transform: scale(1.01);
+    }
+    .field input::placeholder { color: #d1d5db; font-weight: 600; }
+    input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.5; }
+
+    /* DAYS */
+    .days-wrap { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.45rem; }
+    .day-btn {
+      border: 2px solid #e5e7eb; background: #f9fafb;
+      border-radius: 12px; padding: 0.6rem 0.2rem;
+      font-family: 'Nunito', sans-serif; font-size: 0.72rem;
+      font-weight: 800; color: var(--muted); cursor: pointer;
+      transition: all 0.2s cubic-bezier(.34,1.56,.64,1);
+    }
+    .day-btn:hover { transform: scale(1.08); border-color: var(--purple); color: var(--purple); }
+    .day-btn.on {
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      border-color: transparent; color: white;
+      transform: scale(1.08);
+      box-shadow: 0 4px 12px rgba(168,85,247,0.35);
+    }
+    .hint { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin-top: 0.75rem; }
+
+    .cpd-row { display: none; margin-top: 1rem; animation: popIn 0.3s ease; }
+    .cpd-row.show { display: flex; align-items: center; gap: 0.75rem; }
+    .cpd-row label { font-size: 0.72rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; white-space: nowrap; }
+    .cpd-row input {
+      background: #f9fafb; border: 2px solid #e5e7eb;
+      border-radius: 12px; padding: 0.65rem; width: 72px;
+      font-family: 'Fredoka One', cursive; font-size: 1.2rem;
+      color: var(--purple); text-align: center; outline: none;
+      transition: border-color 0.2s;
+    }
+    .cpd-row input:focus { border-color: var(--purple); }
+    .cpd-row span { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+
+    /* HOLIDAYS */
+    .hol-row { display: flex; gap: 0.6rem; }
+    .hol-row input {
+      flex: 1; background: #f9fafb; border: 2px solid #e5e7eb;
+      border-radius: 12px; padding: 0.8rem 1rem;
+      font-family: 'Nunito', sans-serif; font-size: 0.9rem;
+      font-weight: 700; color: var(--text); outline: none;
+      transition: border-color 0.2s;
+    }
+    .hol-row input:focus { border-color: var(--yellow); }
+    .add-btn {
+      width: 48px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--yellow), var(--orange));
+      border: none; color: white; font-size: 1.5rem; font-weight: 900;
+      cursor: pointer; transition: transform 0.2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .add-btn:hover { transform: scale(1.1) rotate(10deg); }
+    .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+    .tag {
+      display: flex; align-items: center; gap: 0.4rem;
+      background: #fef9c3; border: 1.5px solid #fde68a;
+      color: #92400e; font-size: 0.75rem; font-weight: 800;
+      padding: 0.3rem 0.8rem; border-radius: 99px;
+    }
+    .tag button {
+      background: none; border: none; color: #d97706;
+      cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0;
+      transition: transform 0.15s;
+    }
+    .tag button:hover { transform: scale(1.3); }
+
+    /* CALC BTN */
+    .calc-btn {
+      width: 100%; padding: 1.1rem;
+      background: linear-gradient(135deg, var(--pink), var(--purple), var(--blue));
+      background-size: 200% 200%;
+      color: white; border: none; border-radius: var(--radius);
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.2rem; letter-spacing: 0.04em;
+      cursor: pointer; margin-bottom: 1rem;
+      transition: all 0.3s;
+      box-shadow: 0 8px 24px rgba(168,85,247,0.4);
+      animation: gradientShift 3s ease infinite;
+    }
+    @keyframes gradientShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .calc-btn:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 14px 32px rgba(168,85,247,0.5); }
+    .calc-btn:active { transform: translateY(0) scale(0.99); }
+
+    /* RESULT */
+    .result-card {
+      background: var(--white); border-radius: var(--radius);
+      padding: 1.5rem; display: none;
+      animation: popIn 0.5s cubic-bezier(.34,1.56,.64,1);
+      margin-bottom: 1rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+      border: 2px solid #f3f4f6;
+    }
+    .result-card.show { display: block; }
+    .r-title {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.2rem; color: var(--text); margin-bottom: 1.25rem;
+    }
+    .r-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem; margin-bottom: 1.25rem; }
+    .r-box {
+      border-radius: 16px; padding: 1.1rem; text-align: center;
+      border: 2px solid transparent;
+    }
+    .r-box:nth-child(1) { background: #fdf4ff; border-color: #e9d5ff; }
+    .r-box:nth-child(2) { background: #eff6ff; border-color: #bfdbfe; }
+    .r-box:nth-child(3) { background: #ecfdf5; border-color: #a7f3d0; }
+    .r-box:nth-child(4) { background: #fff7ed; border-color: #fed7aa; }
+    .r-val { font-family: 'Fredoka One', cursive; font-size: 2rem; line-height: 1; }
+    .r-lbl { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 0.35rem; }
+
+    .r-msg {
+      border-radius: 16px; padding: 1rem 1.25rem;
+      font-size: 0.9rem; font-weight: 700; line-height: 1.6;
+      display: flex; align-items: flex-start; gap: 0.6rem;
+    }
+    .r-msg .icon { font-size: 1.4rem; flex-shrink: 0; }
+    .r-msg.safe   { background: #ecfdf5; color: #065f46; border: 2px solid #a7f3d0; }
+    .r-msg.warn   { background: #fffbeb; color: #92400e; border: 2px solid #fde68a; }
+    .r-msg.danger { background: #fef2f2; color: #991b1b; border: 2px solid #fecaca; }
+
+    /* RESET */
+    .reset-btn {
+      width: 100%; padding: 0.9rem;
+      background: white; color: var(--muted);
+      border: 2px solid #e5e7eb; border-radius: var(--radius);
+      font-family: 'Nunito', sans-serif; font-size: 0.9rem;
+      font-weight: 800; cursor: pointer; transition: all 0.2s;
+      margin-bottom: 2.5rem;
+    }
+    .reset-btn:hover { border-color: var(--red); color: var(--red); background: #fef2f2; transform: scale(1.01); }
+
+    /* FOOTER */
+    footer {
+      text-align: center; padding-top: 1.5rem;
+      border-top: 2px dashed #e5e7eb;
+    }
+    footer p { font-size: 0.8rem; color: var(--muted); font-weight: 700; }
+    .footer-links { display: flex; justify-content: center; gap: 1rem; margin-top: 0.6rem; }
+    .footer-links a {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.4rem 1rem; border-radius: 99px;
+      font-size: 0.78rem; font-weight: 800;
+      text-decoration: none; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .footer-links a:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .linkedin-btn { background: #0a66c2; color: white; }
+    .github-btn   { background: #1a1a1a; color: white; }
+
+    /* ANIMATIONS */
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9) translateY(10px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @media (max-width: 420px) {
+      .days-wrap { grid-template-columns: repeat(4, 1fr); }
+      .row2 { grid-template-columns: 1fr; }
+      header h1 { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating blobs -->
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+
+  <div class="wrapper">
+
+    <!-- HEADER -->
+    <header>
+      <span class="emoji-header">🎓</span>
+      <h1>Attendance Calculator</h1>
+      <p>Know exactly how many classes you can skip 😏</p>
+    </header>
+
+    <!-- LIVE METER -->
+    <div class="meter-card" id="meterCard">
+      <div class="meter-top">
+        <div class="meter-label">📊 Live Attendance Meter</div>
+        <div class="meter-pct" id="meterPct">—</div>
+      </div>
+      <div class="track"><div class="fill" id="meterFill" style="width:0%"></div></div>
+      <div class="chips" id="meterChips"></div>
+    </div>
+
+    <!-- 1. DATES -->
+    <div class="card">
+      <div class="card-head">
+        <div class="step-badge s1">1</div>
+        <h3>Semester Dates 📅</h3>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Start Date</label><input type="date" id="startDate"/></div>
+        <div class="field"><label>End Date</label><input type="date" id="endDate"/></div>
+      </div>
+    </div>
+
+    <!-- 2. DAYS -->
+    <div class="card">
+      <div class="card-head">
+        <div class="step-badge s2">2</div>
+        <h3>Your Class Days 📆</h3>
+      </div>
+      <div class="days-wrap">
+        <button class="day-btn" data-day="1">Mon</button>
+        <button class="day-btn" data-day="2">Tue</button>
+        <button class="day-btn" data-day="3">Wed</button>
+        <button class="day-btn" data-day="4">Thu</button>
+        <button class="day-btn" data-day="5">Fri</button>
+        <button class="day-btn" data-day="6">Sat</button>
+        <button class="day-btn" data-day="0">Sun</button>
+      </div>
+      <p class="hint">👆 Tap the days you have classes</p>
+      <div class="cpd-row" id="cpdRow">
+        <label>Classes / day</label>
+        <input type="number" id="classesPerDay" value="6" min="1" max="12"/>
+        <span>per day</span>
+      </div>
+    </div>
+
+    <!-- 3. ATTENDANCE -->
+    <div class="card">
+      <div class="card-head">
+        <div class="step-badge s3">3</div>
+        <h3>Your Attendance So Far 📝</h3>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Classes Held</label><input type="number" id="classesConducted" placeholder="e.g. 45" min="0"/></div>
+        <div class="field"><label>Classes Attended</label><input type="number" id="classesAttended" placeholder="e.g. 38" min="0"/></div>
+      </div>
+    </div>
+
+    <!-- 4. HOLIDAYS -->
+    <div class="card">
+      <div class="card-head">
+        <div class="step-badge s4">4</div>
+        <h3>Holidays & Cancellations 🏖️</h3>
+      </div>
+      <div class="hol-row">
+        <input type="date" id="holInput"/>
+        <button class="add-btn" onclick="addHol()">+</button>
+      </div>
+      <div class="tags" id="holTags"></div>
+    </div>
+
+    <!-- CALCULATE -->
+    <button class="calc-btn" onclick="calculate()">✨ Calculate My Attendance!</button>
+
+    <!-- RESULT -->
+    <div class="result-card" id="resultCard">
+      <div class="r-title">🎯 Your Results</div>
+      <div class="r-grid">
+        <div class="r-box"><div class="r-val" id="rCurPct">—</div><div class="r-lbl">Current %</div></div>
+        <div class="r-box"><div class="r-val" id="rProjPct">—</div><div class="r-lbl">Projected %</div></div>
+        <div class="r-box"><div class="r-val" id="rLeft">—</div><div class="r-lbl">Classes Left</div></div>
+        <div class="r-box"><div class="r-val" id="rSkip">—</div><div class="r-lbl">Can Skip</div></div>
+      </div>
+      <div class="r-msg" id="rMsg"><span class="icon" id="rIcon"></span><span id="rText"></span></div>
+    </div>
+
+    <!-- RESET -->
+    <button class="reset-btn" onclick="resetAll()">↺ Start Over</button>
+
+    <!-- FOOTER -->
+    <footer>
+      <p>Made with ❤️ by Dinesh D</p>
+      <div class="footer-links">
+        <a class="linkedin-btn" href="https://www.linkedin.com/in/dinesh-d-2b6b3037a/" target="_blank">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+          LinkedIn
+        </a>
+        <a class="github-btn" href="https://github.com/Dhineshdharmaraju" target="_blank">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    const selDays = new Set(), holidays = new Set();
+
+    document.querySelectorAll('.day-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const d = b.dataset.day;
+        selDays.has(d) ? (selDays.delete(d), b.classList.remove('on')) : (selDays.add(d), b.classList.add('on'));
+        document.getElementById('cpdRow').classList.toggle('show', selDays.size > 0);
+        liveUpdate();
+      });
+    });
+
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', liveUpdate));
+
+    function liveUpdate() {
+      const held = parseInt(document.getElementById('classesConducted').value) || 0;
+      const att  = parseInt(document.getElementById('classesAttended').value)  || 0;
+      if (held <= 0) return;
+      const pct = Math.round((att / held) * 100);
+      document.getElementById('meterCard').classList.add('show');
+      const cls = pct >= 80 ? 'safe' : pct >= 65 ? 'warn' : 'danger';
+      const pctEl = document.getElementById('meterPct');
+      pctEl.textContent = pct + '%'; pctEl.className = 'meter-pct ' + cls;
+      const fill = document.getElementById('meterFill');
+      fill.style.width = Math.min(pct, 100) + '%'; fill.className = 'fill ' + cls;
+      const need = Math.max(0, Math.ceil(0.80 * held - att));
+      document.getElementById('meterChips').innerHTML = `
+        <span class="chip purple">📚 ${att} / ${held} classes</span>
+        ${pct >= 80 ? `<span class="chip green">✅ Above 80%</span>` : `<span class="chip red">❌ Below 80%</span>`}
+        ${need > 0 ? `<span class="chip yellow">⚡ Need ${need} more</span>` : ''}
+      `;
+    }
+
+    function addHol() {
+      const v = document.getElementById('holInput').value;
+      if (!v || holidays.has(v)) return;
+      holidays.add(v); renderHols();
+      document.getElementById('holInput').value = '';
+    }
+
+    function renderHols() {
+      document.getElementById('holTags').innerHTML = [...holidays].sort().map(d =>
+        `<div class="tag">🏖️ ${fmt(d)} <button onclick="delHol('${d}')">×</button></div>`
+      ).join('');
+    }
+
+    function delHol(d) { holidays.delete(d); renderHols(); }
+
+    function fmt(d) {
+      const [y, m, day] = d.split('-');
+      return `${day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]}`;
+    }
+
+    function countDays(s, e) {
+      let n = 0; const cur = new Date(s), end = new Date(e);
+      while (cur <= end) {
+        if (selDays.has(cur.getDay().toString()) && !holidays.has(cur.toISOString().split('T')[0])) n++;
+        cur.setDate(cur.getDate() + 1);
+      }
+      return n;
+    }
+
+    function calculate() {
+      const s    = document.getElementById('startDate').value;
+      const e    = document.getElementById('endDate').value;
+      const cpd  = parseInt(document.getElementById('classesPerDay').value) || 6;
+      const held = parseInt(document.getElementById('classesConducted').value) || 0;
+      const att  = parseInt(document.getElementById('classesAttended').value)  || 0;
+
+      if (!s || !e)                   { alert('⚠️ Please enter semester dates!'); return; }
+      if (new Date(s) >= new Date(e)) { alert('⚠️ End date must be after start!'); return; }
+      if (selDays.size === 0)          { alert('⚠️ Pick at least one class day!'); return; }
+      if (held > 0 && att > held)      { alert('⚠️ Attended can\'t exceed held!'); return; }
+
+      const today = new Date().toISOString().split('T')[0];
+      const fs = today > s ? today : s;
+      const remCls  = countDays(fs, e) * cpd;
+      const total   = held + remCls;
+      const curPct  = held > 0 ? Math.round((att / held) * 100) : 0;
+      const projPct = total > 0 ? Math.round(((att + remCls) / total) * 100) : 0;
+      const canSkip = Math.min(Math.max(0, Math.floor(total - att / 0.80)), remCls);
+
+      document.getElementById('rCurPct').textContent  = curPct + '%';
+      document.getElementById('rProjPct').textContent = projPct + '%';
+      document.getElementById('rLeft').textContent    = remCls;
+      document.getElementById('rSkip').textContent    = canSkip;
+
+      const col = v => v >= 80 ? '#10b981' : v >= 65 ? '#f59e0b' : '#ef4444';
+      document.getElementById('rCurPct').style.color  = col(curPct);
+      document.getElementById('rProjPct').style.color = col(projPct);
+      document.getElementById('rLeft').style.color    = '#3b82f6';
+      document.getElementById('rSkip').style.color    = canSkip > 0 ? '#10b981' : '#ef4444';
+
+      const msg = document.getElementById('rMsg');
+      const icon = document.getElementById('rIcon');
+      const text = document.getElementById('rText');
+
+      if (canSkip > 0 && curPct >= 80) {
+        msg.className = 'r-msg safe';
+        icon.textContent = '🎉';
+        text.textContent = `You're safe! You can skip up to ${canSkip} more classes and still maintain 80% attendance. Go enjoy your day!`;
+      } else if (canSkip > 0) {
+        msg.className = 'r-msg warn';
+        icon.textContent = '⚠️';
+        text.textContent = `You're at ${curPct}% right now. Stay consistent — if you do, you can still afford to skip ${canSkip} classes. You got this!`;
+      } else {
+        const need = Math.ceil(0.80 * total - att);
+        msg.className = 'r-msg danger';
+        icon.textContent = '🚨';
+        text.textContent = `No skips for now! You need to attend at least ${need} of your ${remCls} remaining classes to reach 80%. Time to hit the books!`;
+      }
+
+      document.getElementById('resultCard').classList.add('show');
+      document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      liveUpdate();
+    }
+
+    function resetAll() {
+      document.querySelectorAll('input').forEach(i => i.value = '');
+      document.getElementById('classesPerDay').value = 6;
+      selDays.clear(); holidays.clear();
+      document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('on'));
+      document.getElementById('cpdRow').classList.remove('show');
+      document.getElementById('holTags').innerHTML = '';
+      document.getElementById('resultCard').classList.remove('show');
+      document.getElementById('meterCard').classList.remove('show');
+    }
+
+    const t = new Date(), l = new Date();
+    l.setDate(t.getDate() + 90);
+    document.getElementById('startDate').value = t.toISOString().split('T')[0];
+    document.getElementById('endDate').value   = l.toISOString().split('T')[0];
+  </script>
+</body> 
+</html>
